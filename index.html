@@ -48,6 +48,7 @@ button:disabled{opacity:.5}
     <div class="controls">
       <button id="start">ENABLE SENSORS</button>
       <button class="secondary" id="center" disabled>SET CENTER</button>
+      <button class="secondary" id="reverse" disabled>REVERSE: OFF</button>
     </div>
   </section>
   <p class="note">Test only: this first version reads phone rotation and moves the on-screen wheel. It does not connect to your PC or control a game yet. Use the phone safely while stationary.</p>
@@ -55,56 +56,73 @@ button:disabled{opacity:.5}
 <script>
 const startBtn=document.getElementById('start');
 const centerBtn=document.getElementById('center');
+const reverseBtn=document.getElementById('reverse');
 const statusEl=document.getElementById('status');
 const dot=document.getElementById('dot');
 const angleEl=document.getElementById('angle');
 const wheel=document.getElementById('wheel');
-let listening=false,centerAngles=null,lastSteer=0;
+let listening=false,centerValue=null,steeringAxis=null,lastSteer=0,inverted=false;
+let lastEventAt=0,smoothed=0;
 
 function wrap180(n){return ((n+540)%360)-180}
 function setStatus(message,ok=false){
   statusEl.textContent=message;
   dot.classList.toggle('on',ok);
 }
-function readAngles(event){
+function availableAngles(event){
   return {alpha:event.alpha,beta:event.beta,gamma:event.gamma};
 }
 function onOrientation(event){
-  const current=readAngles(event);
-  const available=Object.entries(current).filter(([key,value]) =>
+  const angles=availableAngles(event);
+  const available=Object.entries(angles).filter(([key,value]) =>
     typeof value==='number' && Number.isFinite(value)
   );
+
   if(available.length===0){
-    setStatus('No sensor values. Try opening REDLINE from a secure HTTPS page.');
+    setStatus('No sensor values received');
     return;
   }
-  if(centerAngles===null){
-    centerAngles=current;
-    setStatus('Sensor data found — hold steady, then turn',true);
+
+  // Wait for a clear first movement after calibration, then lock that axis.
+  if(centerValue===null){
+    centerValue={...angles};
+    setStatus('Hold still, then turn left or right',true);
     return;
   }
-  // Use whichever orientation axis is changing most. This avoids relying
-  // on alpha alone, which may be unavailable on some Android devices.
-  let chosenAxis=null,chosenDelta=0;
-  for(const [axis,value] of available){
-    const baseline=centerAngles[axis];
-    if(typeof baseline!=='number' || !Number.isFinite(baseline)) continue;
-    const delta=wrap180(value-baseline);
-    if(chosenAxis===null || Math.abs(delta)>Math.abs(chosenDelta)){
-      chosenAxis=axis;
-      chosenDelta=delta;
+
+  if(steeringAxis===null){
+    let biggest={axis:null,delta:0};
+    for(const [axis,value] of available){
+      const base=centerValue[axis];
+      if(typeof base!=='number' || !Number.isFinite(base)) continue;
+      const delta=wrap180(value-base);
+      if(Math.abs(delta)>Math.abs(biggest.delta)) biggest={axis,delta};
     }
+    if(Math.abs(biggest.delta)<4){
+      setStatus('Ready — turn left or right to select steering axis',true);
+      return;
+    }
+    steeringAxis=biggest.axis;
+    setStatus('Steering locked to '+steeringAxis.toUpperCase(),true);
   }
-  if(chosenAxis===null){
-    setStatus('Sensor values found, but cannot calibrate yet');
-    return;
-  }
-  const limited=Math.max(-65,Math.min(65,chosenDelta));
-  lastSteer=limited;
-  angleEl.textContent=Math.round(limited);
-  wheel.style.transform=`rotate(${-limited*1.35}deg)`;
-  setStatus(`Sensors active • axis ${chosenAxis}`,true);
+
+  const value=angles[steeringAxis];
+  const base=centerValue[steeringAxis];
+  if(typeof value!=='number' || !Number.isFinite(value) ||
+     typeof base!=='number' || !Number.isFinite(base)) return;
+
+  let delta=wrap180(value-base);
+  if(inverted) delta=-delta;
+  const limited=Math.max(-55,Math.min(55,delta));
+
+  // Light smoothing to reduce sensor jitter without making steering sluggish.
+  smoothed=smoothed*0.72+limited*0.28;
+  lastSteer=smoothed;
+  angleEl.textContent=Math.round(smoothed);
+  wheel.style.transform=`rotate(${-smoothed*1.35}deg)`;
+  setStatus('Sensors active • '+steeringAxis.toUpperCase()+(inverted?' • reversed':''),true);
 }
+
 startBtn.addEventListener('click',async()=>{
   if(!('DeviceOrientationEvent' in window)){
     setStatus('This browser does not expose orientation sensors');
@@ -127,8 +145,9 @@ startBtn.addEventListener('click',async()=>{
       window.addEventListener('deviceorientation',onOrientation,true);
       listening=true;
     }
-    centerAngles=null;
+    centerValue=null;steeringAxis=null;smoothed=0;
     centerBtn.disabled=false;
+    reverseBtn.disabled=false;
     startBtn.textContent='SENSORS ENABLED';
     setStatus('Waiting for phone sensor data…',true);
     setTimeout(()=>{
@@ -141,10 +160,22 @@ startBtn.addEventListener('click',async()=>{
   }
 });
 centerBtn.addEventListener('click',()=>{
-  centerAngles=null;
+  centerValue=null;
+  steeringAxis=null;
+  smoothed=0;
   angleEl.textContent='0';
   wheel.style.transform='rotate(0deg)';
-  setStatus('Center reset — hold phone straight',true);
+  setStatus('Center reset — hold still, then turn',true);
+});
+reverseBtn.addEventListener('click',()=>{
+  inverted=!inverted;
+  reverseBtn.textContent='REVERSE: '+(inverted?'ON':'OFF');
+  centerValue=null;
+  steeringAxis=null;
+  smoothed=0;
+  angleEl.textContent='0';
+  wheel.style.transform='rotate(0deg)';
+  setStatus('Direction changed — hold still, then turn',true);
 });
 </script>
 </body>
