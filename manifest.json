@@ -1,0 +1,10 @@
+{
+  "name": "REDLINE",
+  "short_name": "REDLINE",
+  "start_url": "/Red-Line/",
+  "scope": "/Red-Line/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080808",
+  "theme_color": "#080808"
+}
