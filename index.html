@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090909">
+<title>REDLINE — Steering Test</title>
+<style>
+:root{color-scheme:dark;--red:#f0202b;--muted:#888}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 25%,#252525 0,#101010 38%,#070707 100%);color:#fff;font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;align-items:center;padding:18px}
+main{width:min(100%,620px);text-align:center}
+.brand{font-size:12px;letter-spacing:.42em;color:#aaa;font-weight:700}
+h1{margin:7px 0 4px;font-size:34px;letter-spacing:.12em}
+h1 span{color:var(--red)}
+.sub{color:#999;font-size:13px;margin-bottom:25px}
+.panel{border:1px solid #333;background:#111d;border-radius:22px;padding:22px 16px;box-shadow:0 18px 60px #0008}
+.status{display:inline-flex;align-items:center;gap:8px;border:1px solid #393939;border-radius:99px;padding:8px 12px;color:#bbb;font-size:12px;margin-bottom:20px}
+.dot{width:8px;height:8px;border-radius:50%;background:#777}
+.dot.on{background:#35d07f;box-shadow:0 0 12px #35d07f}
+.wheel-wrap{height:210px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.wheel{width:190px;height:190px;border:17px solid #292929;border-radius:50%;position:relative;transition:transform .045s linear;box-shadow:inset 0 0 0 2px #555,0 0 0 2px #080808,0 10px 28px #000}
+.wheel:before{content:"";position:absolute;left:50%;top:-16px;transform:translateX(-50%);width:12px;height:23px;background:var(--red);border-radius:3px}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:82px;height:82px;border-radius:50%;background:linear-gradient(145deg,#292929,#090909);border:2px solid #555;display:flex;align-items:center;justify-content:center;color:var(--red);font-weight:900;font-size:19px;letter-spacing:.08em}
+.spoke{position:absolute;background:#333;border:1px solid #555}
+.spoke.left{width:65px;height:17px;left:2px;top:50%;transform:translateY(-50%)}
+.spoke.right{width:65px;height:17px;right:2px;top:50%;transform:translateY(-50%)}
+.reading{font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;margin:5px 0}
+.reading small{font-size:15px;color:#999}
+.hint{color:#999;font-size:12px;margin:0 0 18px}
+.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:14px 18px;font-size:14px;font-weight:800;letter-spacing:.04em;background:var(--red);color:#fff;min-width:145px}
+button.secondary{background:#252525;border:1px solid #444;color:#eee}
+button:disabled{opacity:.5}
+.note{margin:18px auto 0;max-width:440px;color:#888;font-size:11px;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">YOUR PERSONAL RACING CONTROLLER</div>
+  <h1>RED<span>LINE</span></h1>
+  <div class="sub">MOBILE STEERING • SENSOR TEST 01</div>
+  <section class="panel">
+    <div class="status"><i class="dot" id="dot"></i><span id="status">Sensors not started</span></div>
+    <div class="wheel-wrap"><div class="wheel" id="wheel"><div class="spoke left"></div><div class="spoke right"></div><div class="hub">RL</div></div></div>
+    <div class="reading"><span id="angle">0</span><small>°</small></div>
+    <p class="hint">Turn your phone left and right like a steering wheel</p>
+    <div class="controls">
+      <button id="start">ENABLE SENSORS</button>
+      <button class="secondary" id="center" disabled>SET CENTER</button>
+    </div>
+  </section>
+  <p class="note">Test only: this first version reads phone rotation and moves the on-screen wheel. It does not connect to your PC or control a game yet. Use the phone safely while stationary.</p>
+</main>
+<script>
+const startBtn=document.getElementById('start');
+const centerBtn=document.getElementById('center');
+const statusEl=document.getElementById('status');
+const dot=document.getElementById('dot');
+const angleEl=document.getElementById('angle');
+const wheel=document.getElementById('wheel');
+let listening=false,centerAngles=null,lastSteer=0;
+
+function wrap180(n){return ((n+540)%360)-180}
+function setStatus(message,ok=false){
+  statusEl.textContent=message;
+  dot.classList.toggle('on',ok);
+}
+function readAngles(event){
+  return {alpha:event.alpha,beta:event.beta,gamma:event.gamma};
+}
+function onOrientation(event){
+  const current=readAngles(event);
+  const available=Object.entries(current).filter(([key,value]) =>
+    typeof value==='number' && Number.isFinite(value)
+  );
+  if(available.length===0){
+    setStatus('No sensor values. Try opening REDLINE from a secure HTTPS page.');
+    return;
+  }
+  if(centerAngles===null){
+    centerAngles=current;
+    setStatus('Sensor data found — hold steady, then turn',true);
+    return;
+  }
+  // Use whichever orientation axis is changing most. This avoids relying
+  // on alpha alone, which may be unavailable on some Android devices.
+  let chosenAxis=null,chosenDelta=0;
+  for(const [axis,value] of available){
+    const baseline=centerAngles[axis];
+    if(typeof baseline!=='number' || !Number.isFinite(baseline)) continue;
+    const delta=wrap180(value-baseline);
+    if(chosenAxis===null || Math.abs(delta)>Math.abs(chosenDelta)){
+      chosenAxis=axis;
+      chosenDelta=delta;
+    }
+  }
+  if(chosenAxis===null){
+    setStatus('Sensor values found, but cannot calibrate yet');
+    return;
+  }
+  const limited=Math.max(-65,Math.min(65,chosenDelta));
+  lastSteer=limited;
+  angleEl.textContent=Math.round(limited);
+  wheel.style.transform=`rotate(${-limited*1.35}deg)`;
+  setStatus(`Sensors active • axis ${chosenAxis}`,true);
+}
+startBtn.addEventListener('click',async()=>{
+  if(!('DeviceOrientationEvent' in window)){
+    setStatus('This browser does not expose orientation sensors');
+    return;
+  }
+  try{
+    // Android Chrome normally exposes orientation events without the
+    // iOS-specific requestPermission() call. Only request permission on
+    // iOS Safari, where the API is designed to be used.
+    const isIOSSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+      /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+    if(isIOSSafari && typeof DeviceOrientationEvent.requestPermission==='function'){
+      const permission=await DeviceOrientationEvent.requestPermission();
+      if(permission!=='granted'){
+        setStatus('iPhone sensor access denied. Check Safari Motion & Orientation Access.');
+        return;
+      }
+    }
+    if(!listening){
+      window.addEventListener('deviceorientation',onOrientation,true);
+      listening=true;
+    }
+    centerAngles=null;
+    centerBtn.disabled=false;
+    startBtn.textContent='SENSORS ENABLED';
+    setStatus('Waiting for phone sensor data…',true);
+    setTimeout(()=>{
+      if(listening && angleEl.textContent==='0'){
+        setStatus('No sensor data yet. Open this page in Chrome via HTTPS.');
+      }
+    },2500);
+  }catch(error){
+    setStatus('Could not start sensors: '+error.message);
+  }
+});
+centerBtn.addEventListener('click',()=>{
+  centerAngles=null;
+  angleEl.textContent='0';
+  wheel.style.transform='rotate(0deg)';
+  setStatus('Center reset — hold phone straight',true);
+});
+</script>
+</body>
+</html>
