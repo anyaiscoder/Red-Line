@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,6 +11,7 @@
 
 <link rel="manifest" href="manifest.json">
 <title>REDLINE — Racing Controller</title>
+
 <style>
 :root{color-scheme:dark;--red:#f0202b}
 *{box-sizing:border-box}
@@ -22,16 +24,17 @@ h1 span{color:var(--red)}
 .sub{color:#999;font-size:11px;margin-bottom:10px}
 .panel{border:1px solid #333;background:#111d;border-radius:22px;padding:12px;box-shadow:0 18px 60px #0008}
 .status{display:inline-flex;align-items:center;gap:8px;border:1px solid #393939;border-radius:99px;padding:6px 12px;color:#bbb;font-size:11px;margin-bottom:10px}
-.dot{width:8px;height:8px;border-radius:50%;background:#777}.dot.on{background:#35d07f;box-shadow:0 0 12px #35d07f}
+.dot{width:8px;height:8px;border-radius:50%;background:#777}
+.dot.on{background:#35d07f;box-shadow:0 0 12px #35d07f}
 .drive-layout{display:grid;grid-template-columns:minmax(100px,1fr) minmax(180px,1.25fr) minmax(100px,1fr);align-items:center;gap:clamp(8px,3vw,28px);max-width:850px;margin:0 auto}
 .pedal{width:100%;min-height:clamp(105px,24vh,190px);border:1px solid #555;border-radius:18px;background:linear-gradient(180deg,#292929,#111);color:#fff;font-weight:900;font-size:clamp(13px,2vw,18px);letter-spacing:.1em;touch-action:none;user-select:none;-webkit-user-select:none}
 .pedal span{display:block;font-size:10px;color:#aaa;letter-spacing:.08em;margin-top:8px}
 .pedal.throttle.active{background:linear-gradient(180deg,#1c633d,#103322);border-color:#35d07f;box-shadow:0 0 18px #35d07f44}
 .pedal.brake.active{background:linear-gradient(180deg,#7a2027,#3a1014);border-color:#f04444;box-shadow:0 0 18px #f0444444}
-.pedal-help{font-size:10px;color:#888;margin:7px 0 0}
+.pedal-help{font-size:10px;color:#888;margin:7px 0 0;min-height:12px}
 .center-column{min-width:0}
 .wheel-wrap{height:clamp(150px,36vh,240px);display:flex;align-items:center;justify-content:center;margin:0 auto}
-.wheel{width:min( min(34vh,220px), 100%);aspect-ratio:1;border:17px solid #292929;border-radius:50%;position:relative;transition:transform .045s linear;box-shadow:inset 0 0 0 2px #555,0 0 0 2px #080808,0 10px 28px #000}
+.wheel{width:min(min(34vh,220px),100%);aspect-ratio:1;border:17px solid #292929;border-radius:50%;position:relative;transition:transform .025s linear;box-shadow:inset 0 0 0 2px #555,0 0 0 2px #080808,0 10px 28px #000}
 .wheel:before{content:"";position:absolute;left:50%;top:-16px;transform:translateX(-50%);width:12px;height:23px;background:var(--red);border-radius:3px}
 .hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46%;height:46%;border-radius:50%;background:linear-gradient(145deg,#292929,#090909);border:2px solid #555;display:flex;align-items:center;justify-content:center;color:var(--red);font-weight:900;font-size:19px;letter-spacing:.08em}
 .spoke{position:absolute;background:#333;border:1px solid #555}
@@ -44,8 +47,8 @@ h1 span{color:var(--red)}
 button.action{border:0;border-radius:10px;padding:11px 14px;font-size:12px;font-weight:800;letter-spacing:.04em;background:var(--red);color:#fff;min-width:120px}
 button.action.secondary{background:#252525;border:1px solid #444;color:#eee}
 button:disabled{opacity:.5}
-.pedal-help{min-height:12px}
 .note{margin:10px auto 0;max-width:700px;color:#777;font-size:10px;line-height:1.4}
+
 @media (orientation:portrait){
  body{align-items:flex-start;padding:12px}
  .drive-layout{grid-template-columns:1fr 1fr;grid-template-areas:"wheel wheel" "brake throttle";gap:12px;max-width:520px}
@@ -54,8 +57,9 @@ button:disabled{opacity:.5}
  #throttle{grid-area:throttle}
  .pedal{min-height:82px}
  .wheel-wrap{height:clamp(150px,27vh,210px)}
- .wheel{width:min( min(27vh,190px), 70vw)}
+ .wheel{width:min(min(27vh,190px),70vw)}
 }
+
 @media (max-height:420px) and (orientation:landscape){
  body{padding:5px}
  .brand,.sub,.note{display:none}
@@ -72,47 +76,111 @@ button:disabled{opacity:.5}
 }
 </style>
 </head>
+
 <body>
 <main>
-  <div class="brand">YOUR PERSONAL RACING CONTROLLER</div>
-  <h1>RED<span>LINE</span></h1>
-  <div class="sub">MOBILE STEERING • SENSOR TEST</div>
-  <section class="panel">
-    <div class="status"><i class="dot" id="dot"></i><span id="status">Sensors not started</span></div>
-    <div class="drive-layout">
-      <button class="pedal brake" id="brake" type="button">BRAKE<span>HOLD • S KEY</span></button>
-      <div class="center-column">
-        <div class="wheel-wrap"><div class="wheel" id="wheel"><div class="spoke left"></div><div class="spoke right"></div><div class="hub">RL</div></div></div>
-        <div class="reading"><span id="angle">0</span><small>°</small></div>
-        <p class="hint">Turn your phone left and right like a steering wheel</p>
-        <div class="controls">
-          <button class="action" id="start">ENABLE SENSORS</button>
-          <button class="action secondary" id="center" disabled>SET CENTER</button>
-          <button class="action secondary" id="reverse" disabled>REVERSE: OFF</button>
-        </div>
-      </div>
-      <button class="pedal throttle" id="throttle" type="button">THROTTLE<span>HOLD • W KEY</span></button>
-    </div>
-    <p class="pedal-help" id="pedalStatus">Pedals ready • hold to activate</p>
-  </section>
-  <p class="note">Steering and pedal UI test. Pedal presses do not send W/S to your PC until we build the Wi-Fi receiver.</p>
+
+<div class="brand">YOUR PERSONAL RACING CONTROLLER</div>
+<h1>RED<span>LINE</span></h1>
+<div class="sub">MOBILE STEERING • REALISTIC SENSOR SYSTEM</div>
+
+<section class="panel">
+
+<div class="status">
+<i class="dot" id="dot"></i>
+<span id="status">Sensors not started</span>
+</div>
+
+<div class="drive-layout">
+
+<button class="pedal brake" id="brake" type="button">
+BRAKE<span>HOLD • S KEY</span>
+</button>
+
+<div class="center-column">
+
+<div class="wheel-wrap">
+<div class="wheel" id="wheel">
+<div class="spoke left"></div>
+<div class="spoke right"></div>
+<div class="hub">RL</div>
+</div>
+</div>
+
+<div class="reading">
+<span id="angle">0</span><small>°</small>
+</div>
+
+<p class="hint">Turn your phone left and right like a steering wheel</p>
+
+<div class="controls">
+<button class="action" id="start">ENABLE SENSORS</button>
+<button class="action secondary" id="center" disabled>SET CENTER</button>
+<button class="action secondary" id="reverse" disabled>REVERSE: OFF</button>
+</div>
+
+</div>
+
+<button class="pedal throttle" id="throttle" type="button">
+THROTTLE<span>HOLD • W KEY</span>
+</button>
+
+</div>
+
+<p class="pedal-help" id="pedalStatus">
+Pedals ready • hold to activate
+</p>
+
+</section>
+
+<p class="note">
+Steering and pedal UI test. Pedal presses do not send W/S to your PC until we build the Wi-Fi receiver.
+</p>
+
 </main>
+
 <script>
 const startBtn=document.getElementById('start');
 const centerBtn=document.getElementById('center');
 const reverseBtn=document.getElementById('reverse');
+
 const statusEl=document.getElementById('status');
 const dot=document.getElementById('dot');
 const angleEl=document.getElementById('angle');
 const wheel=document.getElementById('wheel');
+
 const throttleBtn=document.getElementById('throttle');
 const brakeBtn=document.getElementById('brake');
 const pedalStatus=document.getElementById('pedalStatus');
-let throttleActive=false,brakeActive=false;
-let listening=false,centerValue=null,steeringAxis=null,lastSteer=0,inverted=false;
-let lastEventAt=0,smoothed=0;
+
+let throttleActive=false;
+let brakeActive=false;
+
+let listening=false;
+let inverted=false;
+
+let centerValue=null;
+let steeringAxis=null;
+
+let calibrationSamples=[];
+let calibrating=false;
+
+let smoothed=0;
+let lastSteer=0;
+
+const SETTINGS={
+  MAX_STEERING:90,
+  INPUT_RANGE:45,
+  DEADZONE:1.5,
+  CALIBRATION_SAMPLES:30,
+  SMOOTHING:0.22,
+  AXIS_THRESHOLD:5
+};
+
+// PEDALS
 
 function setPedal(which,active){
+
   if(which==='throttle'){
     throttleActive=active;
     throttleBtn.classList.toggle('active',active);
@@ -120,155 +188,393 @@ function setPedal(which,active){
     brakeActive=active;
     brakeBtn.classList.toggle('active',active);
   }
-  // Avoid sending conflicting forward and reverse commands.
+
   if(throttleActive && brakeActive){
+
     throttleActive=false;
     brakeActive=false;
+
     throttleBtn.classList.remove('active');
     brakeBtn.classList.remove('active');
+
     pedalStatus.textContent='Release both pedals, then press one at a time';
     return;
   }
-  pedalStatus.textContent=throttleActive?'THROTTLE ACTIVE • PC mapping: W':
-    brakeActive?'BRAKE ACTIVE • PC mapping: S':'Pedals ready • hold to activate';
+
+  pedalStatus.textContent=
+    throttleActive?'THROTTLE ACTIVE • PC mapping: W':
+    brakeActive?'BRAKE ACTIVE • PC mapping: S':
+    'Pedals ready • hold to activate';
 }
+
 function bindPedal(button,which){
+
   button.addEventListener('pointerdown',event=>{
     event.preventDefault();
-    if(button.setPointerCapture) button.setPointerCapture(event.pointerId);
+
+    if(button.setPointerCapture){
+      button.setPointerCapture(event.pointerId);
+    }
+
     setPedal(which,true);
   });
-  const release=event=>{ if(event) event.preventDefault(); setPedal(which,false); };
+
+  const release=event=>{
+    if(event)event.preventDefault();
+    setPedal(which,false);
+  };
+
   button.addEventListener('pointerup',release);
   button.addEventListener('pointercancel',release);
   button.addEventListener('lostpointercapture',release);
-  button.addEventListener('contextmenu',event=>event.preventDefault());
+
+  button.addEventListener('contextmenu',event=>{
+    event.preventDefault();
+  });
 }
+
 bindPedal(throttleBtn,'throttle');
 bindPedal(brakeBtn,'brake');
 
-function wrap180(n){return ((n+540)%360)-180}
+// SENSOR UTILITIES
+
+function wrap180(n){
+  return ((n+540)%360)-180;
+}
+
 function setStatus(message,ok=false){
   statusEl.textContent=message;
   dot.classList.toggle('on',ok);
 }
-function availableAngles(event){
-  return {alpha:event.alpha,beta:event.beta,gamma:event.gamma};
+
+function resetWheel(){
+
+  smoothed=0;
+  lastSteer=0;
+
+  angleEl.textContent='0';
+  wheel.style.transform='rotate(0deg)';
 }
+
+function getAngles(event){
+
+  return {
+    alpha:event.alpha,
+    beta:event.beta,
+    gamma:event.gamma
+  };
+
+}
+
+// CIRCULAR AVERAGE FOR ANGLE CALIBRATION
+
+function circularAverage(values){
+
+  let sin=0;
+  let cos=0;
+
+  values.forEach(value=>{
+    const rad=value*Math.PI/180;
+    sin+=Math.sin(rad);
+    cos+=Math.cos(rad);
+  });
+
+  return Math.atan2(sin,cos)*180/Math.PI;
+}
+
+// START CALIBRATION
+
+function beginCalibration(){
+
+  centerValue=null;
+  steeringAxis=null;
+
+  calibrationSamples=[];
+  calibrating=true;
+
+  resetWheel();
+
+  setStatus('Hold phone still • calibrating 0/30',true);
+}
+
+function finishCalibration(){
+
+  const axes=['alpha','beta','gamma'];
+
+  centerValue={};
+
+  axes.forEach(axis=>{
+
+    const values=calibrationSamples
+      .map(sample=>sample[axis])
+      .filter(value=>typeof value==='number' && Number.isFinite(value));
+
+    centerValue[axis]=values.length>0
+      ?circularAverage(values)
+      :null;
+
+  });
+
+  calibrating=false;
+
+  setStatus('Calibration complete • turn phone left or right',true);
+}
+
+// AUTOMATIC AXIS DETECTION
+
+function detectAxis(angles){
+
+  let biggest={axis:null,delta:0};
+
+  ['alpha','beta','gamma'].forEach(axis=>{
+
+    const value=angles[axis];
+    const base=centerValue?.[axis];
+
+    if(typeof value!=='number' ||
+       typeof base!=='number')return;
+
+    const delta=wrap180(value-base);
+
+    if(Math.abs(delta)>Math.abs(biggest.delta)){
+      biggest={axis,delta};
+    }
+
+  });
+
+  if(Math.abs(biggest.delta)>=SETTINGS.AXIS_THRESHOLD){
+
+    steeringAxis=biggest.axis;
+
+    setStatus(
+      'Steering locked to '+steeringAxis.toUpperCase(),
+      true
+    );
+  }
+
+}
+
+// STEERING RESPONSE
+
+function calculateSteering(rawDelta){
+
+  // Remove small sensor movements.
+
+  let magnitude=Math.abs(rawDelta);
+
+  if(magnitude<=SETTINGS.DEADZONE){
+    return 0;
+  }
+
+  // Normalize after deadzone.
+
+  let normalized=
+    (magnitude-SETTINGS.DEADZONE)/
+    (SETTINGS.INPUT_RANGE-SETTINGS.DEADZONE);
+
+  normalized=Math.max(0,Math.min(1,normalized));
+
+  // Progressive response.
+  // More precise near the center, stronger near full lock.
+
+  const progressive=
+    0.65*normalized+
+    0.35*Math.pow(normalized,3);
+
+  let output=progressive*SETTINGS.MAX_STEERING;
+
+  return Math.sign(rawDelta)*output;
+}
+
+// MAIN SENSOR HANDLER
+
 function onOrientation(event){
-  const angles=availableAngles(event);
-  const available=Object.entries(angles).filter(([key,value]) =>
+
+  const angles=getAngles(event);
+
+  const available=Object.values(angles).some(value=>
     typeof value==='number' && Number.isFinite(value)
   );
 
-  if(available.length===0){
+  if(!available){
     setStatus('No sensor values received');
     return;
   }
 
-  // Wait for a clear first movement after calibration, then lock that axis.
-  if(centerValue===null){
-    centerValue={...angles};
-    setStatus('Hold still, then turn left or right',true);
+  // Collect calibration samples.
+
+  if(calibrating){
+
+    calibrationSamples.push(angles);
+
+    setStatus(
+      'Hold still • calibrating '+
+      calibrationSamples.length+'/'+
+      SETTINGS.CALIBRATION_SAMPLES,
+      true
+    );
+
+    if(calibrationSamples.length>=SETTINGS.CALIBRATION_SAMPLES){
+      finishCalibration();
+    }
+
     return;
   }
 
+  if(centerValue===null)return;
+
+  // Automatically detect the correct axis.
+
   if(steeringAxis===null){
-    let biggest={axis:null,delta:0};
-    for(const [axis,value] of available){
-      const base=centerValue[axis];
-      if(typeof base!=='number' || !Number.isFinite(base)) continue;
-      const delta=wrap180(value-base);
-      if(Math.abs(delta)>Math.abs(biggest.delta)) biggest={axis,delta};
-    }
-    if(Math.abs(biggest.delta)<4){
-      setStatus('Ready — turn left or right to select steering axis',true);
+
+    detectAxis(angles);
+
+    if(steeringAxis===null){
       return;
     }
-    steeringAxis=biggest.axis;
-    setStatus('Steering locked to '+steeringAxis.toUpperCase(),true);
+
   }
 
   const value=angles[steeringAxis];
   const base=centerValue[steeringAxis];
-  if(typeof value!=='number' || !Number.isFinite(value) ||
-     typeof base!=='number' || !Number.isFinite(base)) return;
+
+  if(typeof value!=='number' ||
+     typeof base!=='number')return;
 
   let delta=wrap180(value-base);
-  if(inverted) delta=-delta;
-  const limited=Math.max(-55,Math.min(55,delta));
 
-  // Light smoothing to reduce sensor jitter without making steering sluggish.
-  smoothed=smoothed*0.72+limited*0.28;
+  if(inverted){
+    delta=-delta;
+  }
+
+  // Calculate realistic steering angle.
+
+  const target=calculateSteering(delta);
+
+  // Exponential smoothing.
+
+  smoothed+=
+    (target-smoothed)*SETTINGS.SMOOTHING;
+
+  // Prevent floating-point drift.
+
+  smoothed=Math.max(
+    -SETTINGS.MAX_STEERING,
+    Math.min(SETTINGS.MAX_STEERING,smoothed)
+  );
+
   lastSteer=smoothed;
+
   angleEl.textContent=Math.round(smoothed);
-  wheel.style.transform=`rotate(${-smoothed*1.35}deg)`;
-  setStatus('Sensors active • '+steeringAxis.toUpperCase()+(inverted?' • reversed':''),true);
+
+  wheel.style.transform=
+    `rotate(${-smoothed}deg)`;
+
+  setStatus(
+    'Sensors active • '+steeringAxis.toUpperCase()+
+    (inverted?' • reversed':''),
+    true
+  );
+
 }
+
+// START BUTTON
 
 startBtn.addEventListener('click',async()=>{
+
   if(!('DeviceOrientationEvent' in window)){
-    setStatus('This browser does not expose orientation sensors');
+    setStatus('This browser does not support orientation sensors');
     return;
   }
+
   try{
-    // Android Chrome normally exposes orientation events without the
-    // iOS-specific requestPermission() call. Only request permission on
-    // iOS Safari, where the API is designed to be used.
-    const isIOSSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) &&
-      /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
-    if(isIOSSafari && typeof DeviceOrientationEvent.requestPermission==='function'){
-      const permission=await DeviceOrientationEvent.requestPermission();
+
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+
+      const permission=
+        await DeviceOrientationEvent.requestPermission();
+
       if(permission!=='granted'){
-        setStatus('iPhone sensor access denied. Check Safari Motion & Orientation Access.');
+        setStatus('Sensor permission denied');
         return;
       }
+
     }
+
     if(!listening){
-      window.addEventListener('deviceorientation',onOrientation,true);
+
+      window.addEventListener(
+        'deviceorientation',
+        onOrientation,
+        true
+      );
+
       listening=true;
     }
-    centerValue=null;steeringAxis=null;smoothed=0;
+
     centerBtn.disabled=false;
     reverseBtn.disabled=false;
+
     startBtn.textContent='SENSORS ENABLED';
-    setStatus('Waiting for phone sensor data…',true);
+
+    beginCalibration();
+
     setTimeout(()=>{
-      if(listening && angleEl.textContent==='0'){
-        setStatus('No sensor data yet. Open this page in Chrome via HTTPS.');
+
+      if(calibrating){
+        setStatus('Waiting for sensor calibration data...');
       }
-    },2500);
+
+    },3000);
+
   }catch(error){
+
     setStatus('Could not start sensors: '+error.message);
+
   }
+
 });
+
+// CENTER BUTTON
+
 centerBtn.addEventListener('click',()=>{
-  centerValue=null;
-  steeringAxis=null;
-  smoothed=0;
-  angleEl.textContent='0';
-  wheel.style.transform='rotate(0deg)';
-  setStatus('Center reset — hold still, then turn',true);
+
+  if(!listening)return;
+
+  beginCalibration();
+
 });
+
+// REVERSE BUTTON
+
 reverseBtn.addEventListener('click',()=>{
+
   inverted=!inverted;
-  reverseBtn.textContent='REVERSE: '+(inverted?'ON':'OFF');
-  centerValue=null;
-  steeringAxis=null;
-  smoothed=0;
-  angleEl.textContent='0';
-  wheel.style.transform='rotate(0deg)';
-  setStatus('Direction changed — hold still, then turn',true);
+
+  reverseBtn.textContent=
+    'REVERSE: '+(inverted?'ON':'OFF');
+
+  if(listening){
+    beginCalibration();
+  }
+
 });
+
 </script>
- <script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
+
+<script>
+if("serviceWorker" in navigator){
+
+  window.addEventListener("load",()=>{
+
     navigator.serviceWorker.register("/Red-Line/sw.js")
-      .then(reg => console.log("REDLINE SW registered", reg))
-      .catch(err => console.error("SW registration failed", err));
+      .then(reg=>console.log("REDLINE SW registered",reg))
+      .catch(err=>console.error("SW registration failed",err));
+
   });
+
 }
- </script>
+</script>
+
 </body>
 </html>
