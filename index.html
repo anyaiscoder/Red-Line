@@ -32,6 +32,13 @@ h1 span{color:var(--red)}
 button{border:0;border-radius:12px;padding:14px 18px;font-size:14px;font-weight:800;letter-spacing:.04em;background:var(--red);color:#fff;min-width:145px}
 button.secondary{background:#252525;border:1px solid #444;color:#eee}
 button:disabled{opacity:.5}
+.pedals{display:flex;gap:12px;justify-content:center;margin:14px auto 2px;max-width:430px}
+.pedal{flex:1;min-height:66px;border:1px solid #555;border-radius:14px;background:linear-gradient(180deg,#292929,#111);color:#fff;font-weight:900;letter-spacing:.12em;touch-action:none;user-select:none;-webkit-user-select:none}
+.pedal span{display:block;font-size:10px;color:#aaa;letter-spacing:.08em;margin-top:5px}
+.pedal.throttle.active{background:linear-gradient(180deg,#1c633d,#103322);border-color:#35d07f;box-shadow:0 0 18px #35d07f44}
+.pedal.brake.active{background:linear-gradient(180deg,#7a2027,#3a1014);border-color:#f04444;box-shadow:0 0 18px #f0444444}
+.pedal:disabled{opacity:.45}
+.pedal-help{font-size:10px;color:#888;margin:7px 0 0}
 .note{margin:18px auto 0;max-width:440px;color:#888;font-size:11px;line-height:1.5}
 
 /* Landscape phone layout */
@@ -94,6 +101,14 @@ button:disabled{opacity:.5}
     align-content: center;
     gap: 7px;
   }
+  .pedals {
+    grid-column: 2;
+    grid-row: 5;
+    margin: 5px auto 0;
+    width: 100%;
+    max-width: 430px;
+  }
+  .pedal { min-height: 54px; }
   button {
     min-width: 0;
     flex: 1 1 125px;
@@ -134,7 +149,12 @@ button:disabled{opacity:.5}
       <button class="secondary" id="reverse" disabled>REVERSE: OFF</button>
     </div>
   </section>
-  <p class="note">Test only: this first version reads phone rotation and moves the on-screen wheel. It does not connect to your PC or control a game yet. Use the phone safely while stationary.</p>
+  <div class="pedals" aria-label="Driving pedals">
+    <button class="pedal throttle" id="throttle" type="button">THROTTLE<span>HOLD • W KEY</span></button>
+    <button class="pedal brake" id="brake" type="button">BRAKE<span>HOLD • S KEY</span></button>
+  </div>
+  <p class="pedal-help" id="pedalStatus">Pedals ready • hold to activate</p>
+  <p class="note">Steering and pedal UI test. Pedal presses are prepared for the Wi-Fi receiver; they do not send W/S to your PC until we build that connection.</p>
 </main>
 <script>
 const startBtn=document.getElementById('start');
@@ -144,8 +164,47 @@ const statusEl=document.getElementById('status');
 const dot=document.getElementById('dot');
 const angleEl=document.getElementById('angle');
 const wheel=document.getElementById('wheel');
+const throttleBtn=document.getElementById('throttle');
+const brakeBtn=document.getElementById('brake');
+const pedalStatus=document.getElementById('pedalStatus');
+let throttleActive=false,brakeActive=false;
 let listening=false,centerValue=null,steeringAxis=null,lastSteer=0,inverted=false;
 let lastEventAt=0,smoothed=0;
+
+function setPedal(which,active){
+  if(which==='throttle'){
+    throttleActive=active;
+    throttleBtn.classList.toggle('active',active);
+  }else{
+    brakeActive=active;
+    brakeBtn.classList.toggle('active',active);
+  }
+  // Avoid sending conflicting forward and reverse commands.
+  if(throttleActive && brakeActive){
+    throttleActive=false;
+    brakeActive=false;
+    throttleBtn.classList.remove('active');
+    brakeBtn.classList.remove('active');
+    pedalStatus.textContent='Release both pedals, then press one at a time';
+    return;
+  }
+  pedalStatus.textContent=throttleActive?'THROTTLE ACTIVE • PC mapping: W':
+    brakeActive?'BRAKE ACTIVE • PC mapping: S':'Pedals ready • hold to activate';
+}
+function bindPedal(button,which){
+  button.addEventListener('pointerdown',event=>{
+    event.preventDefault();
+    if(button.setPointerCapture) button.setPointerCapture(event.pointerId);
+    setPedal(which,true);
+  });
+  const release=event=>{ if(event) event.preventDefault(); setPedal(which,false); };
+  button.addEventListener('pointerup',release);
+  button.addEventListener('pointercancel',release);
+  button.addEventListener('lostpointercapture',release);
+  button.addEventListener('contextmenu',event=>event.preventDefault());
+}
+bindPedal(throttleBtn,'throttle');
+bindPedal(brakeBtn,'brake');
 
 function wrap180(n){return ((n+540)%360)-180}
 function setStatus(message,ok=false){
@@ -258,6 +317,11 @@ reverseBtn.addEventListener('click',()=>{
   smoothed=0;
   angleEl.textContent='0';
   wheel.style.transform='rotate(0deg)';
+  setStatus('Direction changed — hold still, then turn',true);
+});
+</script>
+</body>
+</html>;
   setStatus('Direction changed — hold still, then turn',true);
 });
 </script>
