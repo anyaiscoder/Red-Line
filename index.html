@@ -261,5 +261,14 @@ reverseBtn.addEventListener('click',()=>{
   setStatus('Direction changed — hold still, then turn',true);
 });
 </script>
+ <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/Red-Line/sw.js")
+      .then(reg => console.log("REDLINE SW registered", reg))
+      .catch(err => console.error("SW registration failed", err));
+  });
+}
+ </script>
 </body>
 </html>
