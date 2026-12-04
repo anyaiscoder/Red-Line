@@ -32,6 +32,7 @@ h1 span{color:var(--red)}
 .pedal.throttle.active{background:linear-gradient(180deg,#1c633d,#103322);border-color:#35d07f;box-shadow:0 0 18px #35d07f44}
 .pedal.brake.active{background:linear-gradient(180deg,#7a2027,#3a1014);border-color:#f04444;box-shadow:0 0 18px #f0444444}
 .pedal-help{font-size:10px;color:#888;margin:7px 0 0;min-height:12px}
+#pcStatus{color:#f04444}
 .center-column{min-width:0}
 .wheel-wrap{height:clamp(150px,36vh,240px);display:flex;align-items:center;justify-content:center;margin:0 auto}
 .wheel{width:min(min(34vh,220px),100%);aspect-ratio:1;border:17px solid #292929;border-radius:50%;position:relative;transition:transform .025s linear;box-shadow:inset 0 0 0 2px #555,0 0 0 2px #080808,0 10px 28px #000}
@@ -115,6 +116,7 @@ BRAKE<span>HOLD • S KEY</span>
 
 <div class="controls">
 <button class="action" id="start">ENABLE SENSORS</button>
+<button class="action secondary" id="connect">CONNECT PC</button>
 <button class="action secondary" id="center" disabled>SET CENTER</button>
 <button class="action secondary" id="reverse" disabled>REVERSE: OFF</button>
 </div>
@@ -131,15 +133,22 @@ THROTTLE<span>HOLD • W KEY</span>
 Pedals ready • hold to activate
 </p>
 
+<p class="pedal-help" id="pcStatus">
+PC: DISCONNECTED
+</p>
+
 </section>
 
 <p class="note">
-Steering and pedal UI test. Pedal presses do not send W/S to your PC until we build the Wi-Fi receiver.
+REDLINE wireless PC controller • Gyroscope steering • Keyboard input through secure WebSocket
 </p>
 
 </main>
 
 <script>
+
+// ORIGINAL UI ELEMENTS
+
 const startBtn=document.getElementById('start');
 const centerBtn=document.getElementById('center');
 const reverseBtn=document.getElementById('reverse');
@@ -177,39 +186,203 @@ const SETTINGS={
   AXIS_THRESHOLD:5
 };
 
-// PEDALS
+
+// ======================================
+// REDLINE PC WEBSOCKET CONNECTION
+// ======================================
+
+// IMPORTANT: Replace this with your Cloudflare hostname.
+
+const WS_URL="wss://apparel-coordinates-losing-recommended.trycloudflare.com";
+
+const connectBtn=document.getElementById('connect');
+const pcStatus=document.getElementById('pcStatus');
+
+let pcSocket=null;
+let pcConnected=false;
+
+function updatePCStatus(message,connected=false){
+
+  pcStatus.textContent="PC: "+message;
+  pcStatus.style.color=connected?"#35d07f":"#f04444";
+
+}
+
+function sendPC(data){
+
+  if(!pcConnected ||
+     !pcSocket ||
+     pcSocket.readyState!==WebSocket.OPEN){
+    return;
+  }
+
+  pcSocket.send(JSON.stringify(data));
+
+}
+
+function sendKey(key,action){
+
+  sendPC({
+    type:"key",
+    key:key,
+    action:action
+  });
+
+}
+
+function connectPC(){
+
+  if(pcSocket &&
+    (pcSocket.readyState===WebSocket.OPEN ||
+     pcSocket.readyState===WebSocket.CONNECTING)){
+
+    pcSocket.close();
+    return;
+
+  }
+
+  const token=prompt("Enter your REDLINE PC access token:");
+
+  if(!token)return;
+
+  updatePCStatus("CONNECTING...");
+
+  let socket;
+
+  try{
+
+    socket=new WebSocket(WS_URL);
+    pcSocket=socket;
+
+  }catch(error){
+
+    updatePCStatus("INVALID WEBSOCKET ADDRESS");
+    return;
+
+  }
+
+  socket.onopen=()=>{
+
+    socket.send(JSON.stringify({
+      type:"auth",
+      token:token
+    }));
+
+  };
+
+  socket.onmessage=(event)=>{
+
+    let data;
+
+    try{
+      data=JSON.parse(event.data);
+    }catch(error){
+      return;
+    }
+
+    if(data.type==="connected"){
+
+      pcConnected=true;
+
+      connectBtn.textContent="DISCONNECT PC";
+
+      updatePCStatus("CONNECTED",true);
+
+      // Synchronize pedal states.
+
+      sendKey("w",throttleActive?"down":"up");
+      sendKey("s",brakeActive?"down":"up");
+
+    }
+
+  };
+
+  socket.onclose=()=>{
+
+    if(pcSocket===socket){
+
+      pcConnected=false;
+      pcSocket=null;
+
+      connectBtn.textContent="CONNECT PC";
+
+      updatePCStatus("DISCONNECTED");
+
+    }
+
+  };
+
+  socket.onerror=()=>{
+
+    if(pcSocket===socket){
+      updatePCStatus("CONNECTION ERROR");
+    }
+
+  };
+
+}
+
+connectBtn.addEventListener("click",connectPC);
+
+
+// ======================================
+// PEDALS WITH REAL KEYBOARD INPUT
+// ======================================
 
 function setPedal(which,active){
 
-  if(which==='throttle'){
-    throttleActive=active;
-    throttleBtn.classList.toggle('active',active);
-  }else{
-    brakeActive=active;
-    brakeBtn.classList.toggle('active',active);
-  }
-
-  if(throttleActive && brakeActive){
+  if(active &&
+    ((which==="throttle" && brakeActive) ||
+     (which==="brake" && throttleActive))){
 
     throttleActive=false;
     brakeActive=false;
 
-    throttleBtn.classList.remove('active');
-    brakeBtn.classList.remove('active');
+    throttleBtn.classList.remove("active");
+    brakeBtn.classList.remove("active");
 
-    pedalStatus.textContent='Release both pedals, then press one at a time';
+    sendKey("w","up");
+    sendKey("s","up");
+
+    pedalStatus.textContent=
+      "Release both pedals, then press one at a time";
+
     return;
+
   }
 
+  if(which==="throttle"){
+
+    throttleActive=active;
+
+    throttleBtn.classList.toggle("active",active);
+
+  }else{
+
+    brakeActive=active;
+
+    brakeBtn.classList.toggle("active",active);
+
+  }
+
+  // Send actual PC keyboard input.
+
+  sendKey(
+    which==="throttle"?"w":"s",
+    active?"down":"up"
+  );
+
   pedalStatus.textContent=
-    throttleActive?'THROTTLE ACTIVE • PC mapping: W':
-    brakeActive?'BRAKE ACTIVE • PC mapping: S':
-    'Pedals ready • hold to activate';
+    throttleActive?"THROTTLE ACTIVE • PC W":
+    brakeActive?"BRAKE ACTIVE • PC S":
+    "Pedals ready • hold to activate";
+
 }
 
 function bindPedal(button,which){
 
-  button.addEventListener('pointerdown',event=>{
+  button.addEventListener("pointerdown",event=>{
+
     event.preventDefault();
 
     if(button.setPointerCapture){
@@ -217,34 +390,46 @@ function bindPedal(button,which){
     }
 
     setPedal(which,true);
+
   });
 
   const release=event=>{
+
     if(event)event.preventDefault();
+
     setPedal(which,false);
+
   };
 
-  button.addEventListener('pointerup',release);
-  button.addEventListener('pointercancel',release);
-  button.addEventListener('lostpointercapture',release);
+  button.addEventListener("pointerup",release);
+  button.addEventListener("pointercancel",release);
+  button.addEventListener("lostpointercapture",release);
 
-  button.addEventListener('contextmenu',event=>{
+  button.addEventListener("contextmenu",event=>{
     event.preventDefault();
   });
+
 }
 
-bindPedal(throttleBtn,'throttle');
-bindPedal(brakeBtn,'brake');
+bindPedal(throttleBtn,"throttle");
+bindPedal(brakeBtn,"brake");
 
-// SENSOR UTILITIES
+
+// ======================================
+// ORIGINAL SENSOR UTILITIES
+// ======================================
 
 function wrap180(n){
+
   return ((n+540)%360)-180;
+
 }
 
 function setStatus(message,ok=false){
+
   statusEl.textContent=message;
-  dot.classList.toggle('on',ok);
+  dot.classList.toggle("on",ok);
+
 }
 
 function resetWheel(){
@@ -252,8 +437,9 @@ function resetWheel(){
   smoothed=0;
   lastSteer=0;
 
-  angleEl.textContent='0';
-  wheel.style.transform='rotate(0deg)';
+  angleEl.textContent="0";
+  wheel.style.transform="rotate(0deg)";
+
 }
 
 function getAngles(event){
@@ -266,6 +452,7 @@ function getAngles(event){
 
 }
 
+
 // CIRCULAR AVERAGE FOR ANGLE CALIBRATION
 
 function circularAverage(values){
@@ -274,13 +461,18 @@ function circularAverage(values){
   let cos=0;
 
   values.forEach(value=>{
+
     const rad=value*Math.PI/180;
+
     sin+=Math.sin(rad);
     cos+=Math.cos(rad);
+
   });
 
   return Math.atan2(sin,cos)*180/Math.PI;
+
 }
+
 
 // START CALIBRATION
 
@@ -294,12 +486,13 @@ function beginCalibration(){
 
   resetWheel();
 
-  setStatus('Hold phone still • calibrating 0/30',true);
+  setStatus("Hold phone still • calibrating 0/30",true);
+
 }
 
 function finishCalibration(){
 
-  const axes=['alpha','beta','gamma'];
+  const axes=["alpha","beta","gamma"];
 
   centerValue={};
 
@@ -307,7 +500,10 @@ function finishCalibration(){
 
     const values=calibrationSamples
       .map(sample=>sample[axis])
-      .filter(value=>typeof value==='number' && Number.isFinite(value));
+      .filter(value=>
+        typeof value==="number" &&
+        Number.isFinite(value)
+      );
 
     centerValue[axis]=values.length>0
       ?circularAverage(values)
@@ -317,8 +513,13 @@ function finishCalibration(){
 
   calibrating=false;
 
-  setStatus('Calibration complete • turn phone left or right',true);
+  setStatus(
+    "Calibration complete • turn phone left or right",
+    true
+  );
+
 }
+
 
 // AUTOMATIC AXIS DETECTION
 
@@ -326,18 +527,23 @@ function detectAxis(angles){
 
   let biggest={axis:null,delta:0};
 
-  ['alpha','beta','gamma'].forEach(axis=>{
+  ["alpha","beta","gamma"].forEach(axis=>{
 
     const value=angles[axis];
     const base=centerValue?.[axis];
 
-    if(typeof value!=='number' ||
-       typeof base!=='number')return;
+    if(typeof value!=="number" ||
+       typeof base!=="number")return;
 
     const delta=wrap180(value-base);
 
     if(Math.abs(delta)>Math.abs(biggest.delta)){
-      biggest={axis,delta};
+
+      biggest={
+        axis:axis,
+        delta:delta
+      };
+
     }
 
   });
@@ -347,18 +553,18 @@ function detectAxis(angles){
     steeringAxis=biggest.axis;
 
     setStatus(
-      'Steering locked to '+steeringAxis.toUpperCase(),
+      "Steering locked to "+steeringAxis.toUpperCase(),
       true
     );
+
   }
 
 }
 
+
 // STEERING RESPONSE
 
 function calculateSteering(rawDelta){
-
-  // Remove small sensor movements.
 
   let magnitude=Math.abs(rawDelta);
 
@@ -366,16 +572,11 @@ function calculateSteering(rawDelta){
     return 0;
   }
 
-  // Normalize after deadzone.
-
   let normalized=
     (magnitude-SETTINGS.DEADZONE)/
     (SETTINGS.INPUT_RANGE-SETTINGS.DEADZONE);
 
   normalized=Math.max(0,Math.min(1,normalized));
-
-  // Progressive response.
-  // More precise near the center, stronger near full lock.
 
   const progressive=
     0.65*normalized+
@@ -384,32 +585,37 @@ function calculateSteering(rawDelta){
   let output=progressive*SETTINGS.MAX_STEERING;
 
   return Math.sign(rawDelta)*output;
+
 }
 
-// MAIN SENSOR HANDLER
+
+// ======================================
+// MAIN SENSOR HANDLER + PC STEERING
+// ======================================
 
 function onOrientation(event){
 
   const angles=getAngles(event);
 
   const available=Object.values(angles).some(value=>
-    typeof value==='number' && Number.isFinite(value)
+    typeof value==="number" &&
+    Number.isFinite(value)
   );
 
   if(!available){
-    setStatus('No sensor values received');
-    return;
-  }
 
-  // Collect calibration samples.
+    setStatus("No sensor values received");
+    return;
+
+  }
 
   if(calibrating){
 
     calibrationSamples.push(angles);
 
     setStatus(
-      'Hold still • calibrating '+
-      calibrationSamples.length+'/'+
+      "Hold still • calibrating "+
+      calibrationSamples.length+"/"+
       SETTINGS.CALIBRATION_SAMPLES,
       true
     );
@@ -419,11 +625,10 @@ function onOrientation(event){
     }
 
     return;
+
   }
 
   if(centerValue===null)return;
-
-  // Automatically detect the correct axis.
 
   if(steeringAxis===null){
 
@@ -438,8 +643,8 @@ function onOrientation(event){
   const value=angles[steeringAxis];
   const base=centerValue[steeringAxis];
 
-  if(typeof value!=='number' ||
-     typeof base!=='number')return;
+  if(typeof value!=="number" ||
+     typeof base!=="number")return;
 
   let delta=wrap180(value-base);
 
@@ -447,16 +652,10 @@ function onOrientation(event){
     delta=-delta;
   }
 
-  // Calculate realistic steering angle.
-
   const target=calculateSteering(delta);
-
-  // Exponential smoothing.
 
   smoothed+=
     (target-smoothed)*SETTINGS.SMOOTHING;
-
-  // Prevent floating-point drift.
 
   smoothed=Math.max(
     -SETTINGS.MAX_STEERING,
@@ -470,33 +669,48 @@ function onOrientation(event){
   wheel.style.transform=
     `rotate(${-smoothed}deg)`;
 
+  // Send normalized gyro steering to Python.
+  // Python maps negative values to A and positive to D.
+
+  sendPC({
+    type:"steer",
+    value:smoothed/SETTINGS.MAX_STEERING
+  });
+
   setStatus(
-    'Sensors active • '+steeringAxis.toUpperCase()+
-    (inverted?' • reversed':''),
+    "Sensors active • "+steeringAxis.toUpperCase()+
+    (inverted?" • reversed":""),
     true
   );
 
 }
 
-// START BUTTON
 
-startBtn.addEventListener('click',async()=>{
+// ======================================
+// ORIGINAL SENSOR START BUTTON
+// ======================================
 
-  if(!('DeviceOrientationEvent' in window)){
-    setStatus('This browser does not support orientation sensors');
+startBtn.addEventListener("click",async()=>{
+
+  if(!("DeviceOrientationEvent" in window)){
+
+    setStatus("This browser does not support orientation sensors");
     return;
+
   }
 
   try{
 
-    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+    if(typeof DeviceOrientationEvent.requestPermission==="function"){
 
       const permission=
         await DeviceOrientationEvent.requestPermission();
 
-      if(permission!=='granted'){
-        setStatus('Sensor permission denied');
+      if(permission!=="granted"){
+
+        setStatus("Sensor permission denied");
         return;
+
       }
 
     }
@@ -504,40 +718,44 @@ startBtn.addEventListener('click',async()=>{
     if(!listening){
 
       window.addEventListener(
-        'deviceorientation',
+        "deviceorientation",
         onOrientation,
         true
       );
 
       listening=true;
+
     }
 
     centerBtn.disabled=false;
     reverseBtn.disabled=false;
 
-    startBtn.textContent='SENSORS ENABLED';
+    startBtn.textContent="SENSORS ENABLED";
 
     beginCalibration();
 
     setTimeout(()=>{
 
       if(calibrating){
-        setStatus('Waiting for sensor calibration data...');
+
+        setStatus("Waiting for sensor calibration data...");
+
       }
 
     },3000);
 
   }catch(error){
 
-    setStatus('Could not start sensors: '+error.message);
+    setStatus("Could not start sensors: "+error.message);
 
   }
 
 });
 
+
 // CENTER BUTTON
 
-centerBtn.addEventListener('click',()=>{
+centerBtn.addEventListener("click",()=>{
 
   if(!listening)return;
 
@@ -545,14 +763,15 @@ centerBtn.addEventListener('click',()=>{
 
 });
 
+
 // REVERSE BUTTON
 
-reverseBtn.addEventListener('click',()=>{
+reverseBtn.addEventListener("click",()=>{
 
   inverted=!inverted;
 
   reverseBtn.textContent=
-    'REVERSE: '+(inverted?'ON':'OFF');
+    "REVERSE: "+(inverted?"ON":"OFF");
 
   if(listening){
     beginCalibration();
@@ -560,9 +779,30 @@ reverseBtn.addEventListener('click',()=>{
 
 });
 
+
+// ======================================
+// SAFETY: RELEASE INPUTS ON PAGE EXIT
+// ======================================
+
+window.addEventListener("pagehide",()=>{
+
+  if(pcSocket){
+
+    try{
+      pcSocket.close();
+    }catch(error){}
+
+  }
+
+});
+
 </script>
 
+
 <script>
+
+// ORIGINAL SERVICE WORKER REGISTRATION
+
 if("serviceWorker" in navigator){
 
   window.addEventListener("load",()=>{
@@ -574,6 +814,7 @@ if("serviceWorker" in navigator){
   });
 
 }
+
 </script>
 
 </body>
